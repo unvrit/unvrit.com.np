@@ -6,6 +6,48 @@ const SUPABASE_ANON_KEY = (window.ENV && window.ENV.SUPABASE_ANON_KEY) || 'YOUR_
 // Initialize Supabase client
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// Escape HTML to prevent XSS
+function escapeHtml(unsafe) {
+    if (unsafe == null) return '';
+    return String(unsafe)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+// Retry helper with exponential backoff for Supabase calls
+async function retry(fn, { retries = 3, delay = 500, factor = 2 } = {}) {
+    let lastError;
+    for (let attempt = 0; attempt < retries; attempt++) {
+        try {
+            return await fn();
+        } catch (error) {
+            lastError = error;
+            if (attempt < retries - 1) {
+                await new Promise((resolve) => setTimeout(resolve, delay * Math.pow(factor, attempt)));
+            }
+        }
+    }
+    throw lastError;
+}
+
+// Client-side rate limiting per form
+const formRateLimit = new Map();
+function isRateLimited(formId, windowMs = 5000) {
+    const now = Date.now();
+    const last = formRateLimit.get(formId) || 0;
+    if (now - last < windowMs) return true;
+    formRateLimit.set(formId, now);
+    return false;
+}
+
+// Offline detection
+let isOnline = true;
+window.addEventListener('online', () => { isOnline = true; });
+window.addEventListener('offline', () => { isOnline = false; });
+
 document.addEventListener("DOMContentLoaded", async () => {
     // Check for existing session
     const { data: { session } } = await supabase.auth.getSession();
@@ -98,14 +140,20 @@ function initSocialLogin() {
 
 // Handle OAuth login
 async function handleOAuthLogin(provider) {
-    const { data, error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: {
-            redirectTo: `${window.location.origin}/account.html`
-        }
-    });
-
-    if (error) {
+    if (!isOnline) {
+        showMessage('You are offline. Please reconnect and try again.', 'error');
+        return;
+    }
+    try {
+        await retry(() =>
+            supabase.auth.signInWithOAuth({
+                provider,
+                options: {
+                    redirectTo: `${window.location.origin}/account.html`
+                }
+            })
+        );
+    } catch (error) {
         console.error(`${provider} login error:`, error);
         showMessage(`Failed to login with ${provider}. Please try again.`, 'error');
     }
@@ -118,6 +166,15 @@ function initLoginForm() {
 
     loginForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+
+        if (isRateLimited('loginForm')) {
+            showMessage('Please wait before trying again.', 'error');
+            return;
+        }
+        if (!isOnline) {
+            showMessage('You are offline. Please reconnect and try again.', 'error');
+            return;
+        }
 
         const submitBtn = loginForm.querySelector('.btn-primary');
         const originalText = submitBtn.textContent;
@@ -134,13 +191,12 @@ function initLoginForm() {
             return;
         }
 
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-        if (error) {
+        try {
+            await retry(() => supabase.auth.signInWithPassword({ email, password }));
+            showMessage('Welcome back!', 'success');
+        } catch (error) {
             console.error('Login error:', error);
             showMessage(error.message, 'error');
-        } else {
-            showMessage('Welcome back!', 'success');
         }
 
         submitBtn.textContent = originalText;
@@ -155,6 +211,11 @@ function initSignupForm() {
 
     signupForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+
+        if (isRateLimited('signupForm')) {
+            showMessage('Please wait before creating another account.', 'error');
+            return;
+        }
 
         const submitBtn = signupForm.querySelector('.btn-primary');
         const originalText = submitBtn.textContent;
@@ -187,24 +248,35 @@ function initSignupForm() {
             return;
         }
 
-        const { data, error } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-                data: {
-                    full_name: name
-                },
-                emailRedirectTo: `${window.location.origin}/account.html`
-            }
-        });
+        if (!isOnline) {
+            showMessage('You are offline. Please reconnect and try again.', 'error');
+            submitBtn.textContent = originalText;
+            submitBtn.disabled = false;
+            return;
+        }
 
-        if (error) {
+        try {
+            const { data, error } = await retry(() => supabase.auth.signUp({
+                email,
+                password,
+                options: {
+                    data: {
+                        full_name: name
+                    },
+                    emailRedirectTo: `${window.location.origin}/account.html`
+                }
+            }));
+
+            if (error) throw error;
+
+            if (data.user && !data.session) {
+                showMessage('Account created! Please check your email to verify your account.', 'success');
+            } else {
+                showMessage('Welcome to UNVR TECH!', 'success');
+            }
+        } catch (error) {
             console.error('Signup error:', error);
             showMessage(error.message, 'error');
-        } else if (data.user && !data.session) {
-            showMessage('Account created! Please check your email to verify your account.', 'success');
-        } else {
-            showMessage('Welcome to UNVR TECH!', 'success');
         }
 
         submitBtn.textContent = originalText;
@@ -220,6 +292,15 @@ function initForgotPasswordForm() {
     forgotForm.addEventListener("submit", async (e) => {
         e.preventDefault();
 
+        if (isRateLimited('forgotForm')) {
+            showMessage('Please wait before requesting another reset.', 'error');
+            return;
+        }
+        if (!isOnline) {
+            showMessage('You are offline. Please reconnect and try again.', 'error');
+            return;
+        }
+
         const submitBtn = forgotForm.querySelector('.btn-primary');
         const originalText = submitBtn.textContent;
         submitBtn.textContent = 'Sending reset link...';
@@ -234,16 +315,15 @@ function initForgotPasswordForm() {
             return;
         }
 
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: `${window.location.origin}/account.html#reset-password`
-        });
-
-        if (error) {
-            console.error('Password reset error:', error);
-            showMessage(error.message, 'error');
-        } else {
+        try {
+            await retry(() => supabase.auth.resetPasswordForEmail(email, {
+                redirectTo: `${window.location.origin}/account.html#reset-password`
+            }));
             showMessage('Password reset link sent! Check your email.', 'success');
             forgotForm.reset();
+        } catch (error) {
+            console.error('Password reset error:', error);
+            showMessage(error.message, 'error');
         }
 
         submitBtn.textContent = originalText;

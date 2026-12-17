@@ -139,3 +139,26 @@ insert into public.courses (title, slug, description, duration_months, price_cen
   ('Full Stack Development', 'full-stack-development', 'Covers frontend and backend development with HTML, CSS, JavaScript, React, and Node.js.', 6, 0, '["HTML & CSS Basics", "JavaScript Mastery", "React & Node.js", "Database Management", "Project Deployment"]', null, true),
   ('UI/UX Design', 'ui-ux-design', 'Learn user-centered design with Figma, Adobe XD, and web accessibility standards.', 4, 0, '["User Research", "Wireframing & Prototyping", "Visual Design", "User Testing", "Portfolio Creation"]', null, true),
   ('Digital Marketing', 'digital-marketing', 'Master social media marketing, SEO, content creation, and Google Analytics.', 3, 0, '["SEO Fundamentals", "Social Media Strategy", "Content Marketing", "Google Analytics", "Ad Campaign Management"]', null, true);
+
+-- Indexes for query performance
+create index if not exists idx_courses_is_published on public.courses(is_published);
+create index if not exists idx_courses_slug on public.courses(slug);
+create index if not exists idx_enrollments_user_id on public.enrollments(user_id);
+create index if not exists idx_enrollments_course_id on public.enrollments(course_id);
+create index if not exists idx_enrollments_status on public.enrollments(status);
+create index if not exists idx_leads_email on public.leads(email);
+create index if not exists idx_leads_created_at on public.leads(created_at);
+create index if not exists idx_subscribers_email on public.subscribers(email);
+
+-- updated_at triggers for remaining tables
+create trigger enrollments_updated_at
+  before update on public.enrollments
+  for each row execute procedure public.handle_updated_at();
+
+create trigger leads_updated_at
+  before update on public.leads
+  for each row execute procedure public.handle_updated_at();
+
+create trigger subscribers_updated_at
+  before update on public.subscribers
+  for each row execute procedure public.handle_updated_at();

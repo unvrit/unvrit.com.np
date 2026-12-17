@@ -6,23 +6,83 @@ const SUPABASE_ANON_KEY = (window.ENV && window.ENV.SUPABASE_ANON_KEY) || 'YOUR_
 // Initialize Supabase client
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// Escape HTML to prevent XSS when rendering user/course data
+function escapeHtml(unsafe) {
+    if (unsafe == null) return '';
+    return String(unsafe)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+// Retry helper with exponential backoff for Supabase calls
+async function retry(fn, { retries = 3, delay = 500, factor = 2 } = {}) {
+    let lastError;
+    for (let attempt = 0; attempt < retries; attempt++) {
+        try {
+            return await fn();
+        } catch (error) {
+            lastError = error;
+            if (attempt < retries - 1) {
+                await new Promise((resolve) => setTimeout(resolve, delay * Math.pow(factor, attempt)));
+            }
+        }
+    }
+    throw lastError;
+}
+
+// Offline detection
+let isOnline = true;
+const offlineIndicator = document.createElement('div');
+offlineIndicator.className = 'offline-banner';
+offlineIndicator.textContent = 'You are offline. Changes will sync when you reconnect.';
+offlineIndicator.style.cssText = `
+    position: fixed; top: 0; left: 0; right: 0; background: #dc3545; color: #fff;
+    text-align: center; padding: 0.5rem; font-size: 0.85rem; z-index: 9999; display: none;
+`;
+document.body.appendChild(offlineIndicator);
+
+window.addEventListener('online', () => {
+    isOnline = true;
+    offlineIndicator.style.display = 'none';
+});
+window.addEventListener('offline', () => {
+    isOnline = false;
+    offlineIndicator.style.display = 'block';
+});
+
+// Client-side rate limiting per form (prevents rapid-fire spam submissions)
+const formRateLimit = new Map();
+function isRateLimited(formId, windowMs = 5000) {
+    const now = Date.now();
+    const last = formRateLimit.get(formId) || 0;
+    if (now - last < windowMs) return true;
+    formRateLimit.set(formId, now);
+    return false;
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     // Smooth scrolling for navigation
     const navLinks = document.querySelectorAll("nav ul li a");
-    navLinks.forEach(link => {
+    navLinks.forEach((link) => {
         link.addEventListener("click", (e) => {
             e.preventDefault();
             const targetId = link.getAttribute("href").substring(1);
-            document.getElementById(targetId).scrollIntoView({ behavior: "smooth" });
+            const target = document.getElementById(targetId);
+            if (target) target.scrollIntoView({ behavior: "smooth" });
         });
     });
 
     // Mobile menu toggle
     const menuToggle = document.getElementById("menu-toggle");
     const navMenu = document.querySelector("nav ul");
-    menuToggle.addEventListener("click", () => {
-        navMenu.classList.toggle("open");
-    });
+    if (menuToggle && navMenu) {
+        menuToggle.addEventListener("click", () => {
+            navMenu.classList.toggle("open");
+        });
+    }
 
     // Load courses from Supabase
     loadCourses();
@@ -32,39 +92,45 @@ document.addEventListener("DOMContentLoaded", () => {
     initNewsletterForm();
 });
 
-// Interactive Background Effect for About Us Section
+// Interactive Background Effect for About Us Section (debounced)
 const aboutImage = document.querySelector(".about-image");
+let aboutFrameId = null;
 
 if (aboutImage) {
-    aboutImage.addEventListener("mousemove", (e) => {
-        const { offsetX, offsetY, target } = e;
-        const width = target.offsetWidth;
-        const height = target.offsetHeight;
-        const moveX = (offsetX / width) * 10 - 5;
-        const moveY = (offsetY / height) * 10 - 5;
-
-        aboutImage.style.transform = `translate(${moveX}px, ${moveY}px)`;
-    });
-
-    aboutImage.addEventListener("mouseleave", () => {
+    const handleMove = (e) => {
+        if (aboutFrameId) cancelAnimationFrame(aboutFrameId);
+        aboutFrameId = requestAnimationFrame(() => {
+            const { offsetX, offsetY, target } = e;
+            const width = target.offsetWidth;
+            const height = target.offsetHeight;
+            const moveX = (offsetX / width) * 10 - 5;
+            const moveY = (offsetY / height) * 10 - 5;
+            aboutImage.style.transform = `translate(${moveX}px, ${moveY}px)`;
+        });
+    };
+    const handleLeave = () => {
+        if (aboutFrameId) cancelAnimationFrame(aboutFrameId);
         aboutImage.style.transform = "translate(0px, 0px)";
-    });
+    };
+    aboutImage.addEventListener("mousemove", handleMove);
+    aboutImage.addEventListener("mouseleave", handleLeave);
 }
 
-// Load courses from Supabase
+// Load courses from Supabase (with retry)
 async function loadCourses() {
     const courseContainer = document.querySelector(".course-container");
     if (!courseContainer) return;
 
-    // Show loading state
     courseContainer.innerHTML = '<div class="loading">Loading courses...</div>';
 
     try {
-        const { data: courses, error } = await supabase
-            .from('courses')
-            .select('*')
-            .eq('is_published', true)
-            .order('created_at', { ascending: true });
+        const { data: courses, error } = await retry(() =>
+            supabase
+                .from('courses')
+                .select('*')
+                .eq('is_published', true)
+                .order('created_at', { ascending: true })
+        );
 
         if (error) throw error;
 
@@ -73,9 +139,8 @@ async function loadCourses() {
             return;
         }
 
-        // Clear container and render courses
         courseContainer.innerHTML = '';
-        courses.forEach(course => {
+        courses.forEach((course) => {
             const courseCard = createCourseCard(course);
             courseContainer.appendChild(courseCard);
         });
@@ -85,43 +150,39 @@ async function loadCourses() {
     }
 }
 
-// Create course card element
+// Create course card element (XSS-safe)
 function createCourseCard(course) {
     const courseCard = document.createElement("div");
     courseCard.classList.add("course-card");
 
-    // Front of the card
     const front = document.createElement("div");
     front.classList.add("course-front");
-    front.innerHTML = `<h3>${course.title}</h3><p>Duration: ${course.duration_months} Months</p>`;
+    front.innerHTML = `<h3>${escapeHtml(course.title)}</h3><p>Duration: ${escapeHtml(course.duration_months)} Months</p>`;
 
-    // Back of the card
     const back = document.createElement("div");
     back.classList.add("course-back");
-    back.innerHTML = `<h3>${course.title}</h3><p>${course.description}</p>`;
+    back.innerHTML = `<h3>${escapeHtml(course.title)}</h3><p>${escapeHtml(course.description)}</p>`;
 
     const ul = document.createElement("ul");
     if (course.curriculum && Array.isArray(course.curriculum)) {
-        course.curriculum.forEach(item => {
+        course.curriculum.forEach((item) => {
             const li = document.createElement("li");
-            li.textContent = item;
+            li.textContent = escapeHtml(item);
             ul.appendChild(li);
         });
     }
     back.appendChild(ul);
 
-    // Append front and back to card
     courseCard.appendChild(front);
     courseCard.appendChild(back);
 
     return courseCard;
 }
 
-// Scroll-triggered animations for Why Choose Us section
+// Scroll-triggered animations for Why Choose Us section (debounced)
 document.addEventListener("DOMContentLoaded", () => {
     const reasonsContainer = document.querySelectorAll(".reason-card");
 
-    // Function to check if element is in viewport
     function isInViewport(element) {
         const rect = element.getBoundingClientRect();
         return (
@@ -132,19 +193,20 @@ document.addEventListener("DOMContentLoaded", () => {
         );
     }
 
-    // Add initial animation classes to each reason card
-    reasonsContainer.forEach(card => card.classList.add("fade-in"));
+    reasonsContainer.forEach((card) => card.classList.add("fade-in"));
 
-    // Check visibility of each reason card on scroll
+    let scrollFrameId = null;
     function checkCardsInView() {
-        reasonsContainer.forEach(card => {
-            if (isInViewport(card)) {
-                card.classList.add("visible");
-            }
+        if (scrollFrameId) cancelAnimationFrame(scrollFrameId);
+        scrollFrameId = requestAnimationFrame(() => {
+            reasonsContainer.forEach((card) => {
+                if (isInViewport(card)) {
+                    card.classList.add("visible");
+                }
+            });
         });
     }
 
-    // Trigger function on scroll and load
     window.addEventListener("scroll", checkCardsInView);
     window.addEventListener("load", checkCardsInView);
 });
@@ -160,7 +222,7 @@ document.addEventListener('DOMContentLoaded', () => {
         testimonials[currentTestimonial].classList.add('active');
     }
 
-    setInterval(showNextTestimonial, 5000); // Change testimonial every 5 seconds
+    setInterval(showNextTestimonial, 5000);
 });
 
 // Initialize Contact Form
@@ -168,8 +230,17 @@ function initContactForm() {
     const contactForm = document.getElementById('contactForm');
     if (!contactForm) return;
 
-    contactForm.addEventListener('submit', async function(event) {
+    contactForm.addEventListener('submit', async function (event) {
         event.preventDefault();
+
+        if (isRateLimited('contactForm')) {
+            showMessage('Please wait before submitting again.', 'error');
+            return;
+        }
+        if (!isOnline) {
+            showMessage('You are offline. Please reconnect and try again.', 'error');
+            return;
+        }
 
         const submitBtn = contactForm.querySelector('.submit-btn');
         const originalText = submitBtn.textContent;
@@ -188,18 +259,20 @@ function initContactForm() {
         }
 
         try {
-            const { error } = await supabase
-                .from('leads')
-                .insert({
-                    name,
-                    email,
-                    message,
-                    source: 'contact_form'
-                });
+            const { error } = await retry(() =>
+                supabase
+                    .from('leads')
+                    .insert({
+                        name,
+                        email,
+                        message,
+                        source: 'contact_form'
+                    })
+            );
 
             if (error) throw error;
 
-            showMessage(`Thank you, ${name}! Your message has been sent.`, 'success');
+            showMessage(`Thank you, ${escapeHtml(name)}! Your message has been sent.`, 'success');
             contactForm.reset();
         } catch (error) {
             console.error('Error submitting contact form:', error);
@@ -216,8 +289,17 @@ function initNewsletterForm() {
     const newsletterForm = document.querySelector('.newsletter-form');
     if (!newsletterForm) return;
 
-    newsletterForm.addEventListener('submit', async function(e) {
+    newsletterForm.addEventListener('submit', async function (e) {
         e.preventDefault();
+
+        if (isRateLimited('newsletterForm')) {
+            showMessage('Please wait before subscribing again.', 'error');
+            return;
+        }
+        if (!isOnline) {
+            showMessage('You are offline. Please reconnect and try again.', 'error');
+            return;
+        }
 
         const emailInput = newsletterForm.querySelector('input');
         const submitBtn = newsletterForm.querySelector('button');
@@ -233,15 +315,17 @@ function initNewsletterForm() {
         submitBtn.disabled = true;
 
         try {
-            const { error } = await supabase
-                .from('subscribers')
-                .insert({
-                    email,
-                    source: 'newsletter'
-                });
+            const { error } = await retry(() =>
+                supabase
+                    .from('subscribers')
+                    .insert({
+                        email,
+                        source: 'newsletter'
+                    })
+            );
 
             if (error) {
-                if (error.code === '23505') { // Unique violation
+                if (error.code === '23505') {
                     throw new Error('This email is already subscribed.');
                 }
                 throw error;
@@ -266,7 +350,6 @@ function validateEmail(email) {
 
 // Show message to user (replaces alert)
 function showMessage(message, type = 'info') {
-    // Remove existing messages
     const existing = document.querySelector('.toast-message');
     if (existing) existing.remove();
 
@@ -316,5 +399,6 @@ style.textContent = `
         color: #666;
     }
     .error { color: #dc3545; }
+    .offline-banner { display: none; }
 `;
 document.head.appendChild(style);
