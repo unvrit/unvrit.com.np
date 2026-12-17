@@ -15,6 +15,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
+    <script src="js/upload-config.js"></script>
+    <script src="js/upload-service.js"></script>
+    <script src="js/upload-ui.js"></script>
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <meta property="og:title" content="UNVR TECH | Best Technology Training Center in Pokhara">
     <meta property="og:description" content="Top-notch technology training courses in Pokhara, Nepal. Full stack development, UI/UX design, and digital marketing.">
@@ -95,26 +98,32 @@
 <!-- Job-Ready Courses Section -->
 <section id="courses" class="courses">
     <h2>Job-Ready Courses</h2>
-    <div class="course-container">
-        <!-- Course Card Example (Repeat for Each Course) -->
-        <div class="course-card">
-            <div class="course-front">
-                <h3>Full Stack Development</h3>
-                <p>Duration: 6 Months</p>
-            </div>
-            <div class="course-back">
-                <h3>Full Stack Development</h3>
-                <p>This course covers frontend and backend development, focusing on HTML, CSS, JavaScript, React, and Node.js.</p>
-                <ul>
-                    <li>HTML & CSS Basics</li>
-                    <li>JavaScript Mastery</li>
-                    <li>React & Node.js</li>
-                    <li>Database Management</li>
-                    <li>Project Deployment</li>
-                </ul>
-            </div>
+
+    <!-- Course search & filter -->
+    <div class="course-search-bar">
+        <div class="search-input-wrap">
+            <i class="fas fa-search search-icon"></i>
+            <input type="search" id="course-search" placeholder="Search courses by name, topic, or skill..." autocomplete="off">
         </div>
-        <!-- Repeat this course card structure for each course with unique details -->
+        <select id="course-level-filter" class="course-filter-select" aria-label="Filter by level">
+            <option value="">All Levels</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+        </select>
+        <select id="course-duration-filter" class="course-filter-select" aria-label="Filter by duration">
+            <option value="">Any Duration</option>
+            <option value="0-3">0-3 months</option>
+            <option value="3-6">3-6 months</option>
+            <option value="6+">6+ months</option>
+        </select>
+        <button type="button" id="course-search-clear" class="course-clear-btn">Clear</button>
+        <button type="button" id="course-refresh" class="course-clear-btn" title="Reload latest courses from Supabase"><i class="fas fa-sync-alt"></i> Refresh</button>
+    </div>
+    <div id="course-count" class="course-count"></div>
+
+    <div class="course-container" id="course-container">
+        <!-- Course cards are rendered dynamically from Supabase -->
     </div>
 </section>
 
@@ -196,6 +205,21 @@
 
 
 
+<!-- Admin: Course Thumbnail Upload (for staff) -->
+<section id="admin-upload" class="admin-upload-section" style="display:none;">
+    <h2>Admin - Upload Course Thumbnail</h2>
+    <div class="admin-upload-container">
+        <div class="admin-upload-form">
+            <label for="admin-course-select">Select Course</label>
+            <select id="admin-course-select" class="admin-select">
+                <option value="">-- Choose a course --</option>
+            </select>
+            <div id="admin-drop-zone" class="admin-drop-zone"></div>
+            <div id="admin-upload-status" class="admin-upload-status"></div>
+        </div>
+    </div>
+</section>
+
 <!-- this is contact us section for this websites -->
 <section id="contact" class="contact-section">
     <h2>We'd Love to Hear from You!</h2>
@@ -270,10 +294,10 @@
         <div class="footer-section">
             <h4>Follow Us</h4>
             <div class="social-links">
-                <a href="#" class="social-icon"><i class="fab fa-facebook"></i></a>
-                <a href="#" class="social-icon"><i class="fab fa-twitter"></i></a>
-                <a href="#" class="social-icon"><i class="fab fa-linkedin"></i></a>
-                <a href="#" class="social-icon"><i class="fab fa-instagram"></i></a>
+                <a href="#" data-social="facebook" class="social-icon" aria-label="Facebook" target="_blank" rel="noopener noreferrer"><i class="fab fa-facebook-f"></i></a>
+                <a href="#" data-social="instagram" class="social-icon" aria-label="Instagram" target="_blank" rel="noopener noreferrer"><i class="fab fa-instagram"></i></a>
+                <a href="#" data-social="twitter" class="social-icon" aria-label="Twitter / X" target="_blank" rel="noopener noreferrer"><i class="fab fa-twitter"></i></a>
+                <a href="#" data-social="linkedin" class="social-icon" aria-label="LinkedIn" target="_blank" rel="noopener noreferrer"><i class="fab fa-linkedin-in"></i></a>
             </div>
         </div>
 

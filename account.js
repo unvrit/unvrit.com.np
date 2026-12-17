@@ -6,6 +6,9 @@ const SUPABASE_ANON_KEY = (window.ENV && window.ENV.SUPABASE_ANON_KEY) || 'YOUR_
 // Initialize Supabase client
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// Initialize Upload Service (optional: must not break auth)
+const uploadService = (window.createUploadService && window.createUploadService(supabase)) || null;
+
 // Escape HTML to prevent XSS
 function escapeHtml(unsafe) {
     if (unsafe == null) return '';
@@ -76,7 +79,7 @@ function updateAuthUI(session) {
     if (user) {
         // User is logged in - show profile/dashboard
         authSections.forEach(section => section.style.display = 'none');
-        showUserProfile(user);
+        showUserProfilePanel(user);
     } else {
         // User is not logged in - show auth forms
         authSections.forEach(section => section.style.display = 'block');
@@ -104,6 +107,114 @@ function showUserProfile(user) {
     `;
 
     document.getElementById('logout-btn').addEventListener('click', handleLogout);
+}
+
+// Show user profile panel (dashboard) when logged in
+function showUserProfilePanel(user) {
+    const authSections = document.querySelectorAll('.form-section');
+    authSections.forEach(section => section.style.display = 'none');
+
+    let profilePanel = document.getElementById('user-profile-panel');
+    if (!profilePanel) {
+        profilePanel = document.createElement('section');
+        profilePanel.id = 'user-profile-panel';
+        profilePanel.className = 'form-section';
+        document.querySelector('.apply-container').appendChild(profilePanel);
+    }
+
+    const avatarUrl = user.user_metadata.avatar_url || getProfileAvatarUrl(user.id);
+    profilePanel.innerHTML = `
+        <h2>My Profile</h2>
+        <div class="profile-card">
+            <div class="profile-avatar-section">
+                <img id="profile-avatar-img" src="${avatarUrl}" alt="Avatar" class="profile-avatar">
+                <div class="avatar-upload">
+                    <label class="avatar-upload-btn" for="avatar-file-input">
+                        <i class="fas fa-camera"></i> Change Photo
+                    </label>
+                    <input type="file" id="avatar-file-input" accept="image/*" style="display:none;">
+                    <div id="avatar-upload-status" class="avatar-status"></div>
+                </div>
+            </div>
+            <div class="profile-details">
+                <div class="profile-field">
+                    <label>Email</label>
+                    <span>${user.email}</span>
+                </div>
+                <div class="profile-field">
+                    <label>Full Name</label>
+                    <span>${user.user_metadata.full_name || 'Not set'}</span>
+                </div>
+                <div class="profile-field">
+                    <label>Member Since</label>
+                    <span>${new Date(user.created_at).toLocaleDateString()}</span>
+                </div>
+            </div>
+            <button id="logout-panel-btn" class="btn-primary">Logout</button>
+        </div>
+    `;
+
+    profilePanel.style.display = 'block';
+
+    // Avatar upload
+    const avatarInput = profilePanel.querySelector('#avatar-file-input');
+    const avatarImg = profilePanel.querySelector('#profile-avatar-img');
+    const avatarStatus = profilePanel.querySelector('#avatar-upload-status');
+
+    if (avatarInput) {
+        avatarInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            // Show preview immediately
+            avatarImg.src = URL.createObjectURL(file);
+            avatarStatus.textContent = 'Uploading...';
+            avatarStatus.style.color = '#0066cc';
+
+            try {
+                const job = await uploadService.uploadImage(file, {
+                    bucket: window.UPLOAD_CONFIG.buckets.avatar,
+                    referenceType: 'avatar',
+                    referenceId: user.id,
+                    onProgress: (pct) => {
+                        avatarStatus.textContent = `Uploading... ${pct}%`;
+                    },
+                });
+
+                // Update profile avatar URL in DB
+                const { error } = await supabase
+                    .from('profiles')
+                    .update({ avatar_url: job.result.publicUrl })
+                    .eq('id', user.id);
+
+                if (error) throw error;
+
+                // Update user metadata
+                await supabase.auth.updateUser({
+                    data: { avatar_url: job.result.publicUrl, full_name: user.user_metadata.full_name }
+                });
+
+                avatarStatus.textContent = 'Uploaded!';
+                avatarStatus.style.color = '#28a745';
+            } catch (error) {
+                console.error('Avatar upload error:', error);
+                avatarStatus.textContent = 'Upload failed: ' + error.message;
+                avatarStatus.style.color = '#dc3545';
+            }
+        });
+    }
+
+    document.getElementById('logout-panel-btn').addEventListener('click', handleLogout);
+}
+
+// Get profile avatar URL from profiles table (fallback)
+async function getProfileAvatarUrl(userId) {
+    try {
+        const { data } = await supabase.from('profiles').select('avatar_url').eq('id', userId).single();
+        return data?.avatar_url || null;
+    } catch (e) {
+        return null;
+    }
 }
 
 // Hide user profile

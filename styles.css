@@ -297,6 +297,7 @@ nav ul li a:hover {
     color: #333;
     transform: rotateY(180deg);
     text-align: left;
+    overflow-y: auto;
 }
 
 .course-card:hover .course-front {
@@ -773,6 +774,464 @@ nav ul li a:hover {
     .social-links {
         justify-content: center;
     }
+}
+
+/* Course category / mode badges */
+.course-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.5rem 0 0.75rem;
+}
+
+.meta-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    background: #eef4fb;
+    color: #0066cc;
+    white-space: nowrap;
+}
+
+/* ===== Course Search & Filter ===== */
+.course-search-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: center;
+    align-items: center;
+    max-width: 900px;
+    margin: 0 auto 1rem;
+    padding: 0 1rem;
+}
+
+.search-input-wrap {
+    position: relative;
+    flex: 1 1 320px;
+    max-width: 420px;
+}
+
+.search-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #888;
+    font-size: 0.9rem;
+}
+
+#course-search {
+    width: 100%;
+    padding: 0.7rem 2.5rem 0.7rem 2.25rem;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    outline: none;
+}
+
+#course-search:focus {
+    border-color: #0066cc;
+    box-shadow: 0 0 0 3px rgba(0,102,204,0.15);
+}
+
+.course-filter-select {
+    padding: 0.7rem 2rem 0.7rem 0.75rem;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    background: #fff;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml;utf8,<svg fill='none' stroke='%23666' stroke-width='2' viewBox='0 0 24 24'><path d='M6 9l6 6 6-6'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 0.8rem;
+}
+
+.course-clear-btn {
+    padding: 0.7rem 1.1rem;
+    border: 1px solid #0066cc;
+    background: #fff;
+    color: #0066cc;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.course-clear-btn:hover {
+    background: #0066cc;
+    color: #fff;
+}
+
+.course-count {
+    text-align: center;
+    font-size: 0.9rem;
+    color: #666;
+    margin-bottom: 1.5rem;
+}
+
+/* Course share bar */
+.course-share-bar {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.share-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid #ccc;
+    background: #fff;
+    color: #333;
+    transition: all 0.2s ease;
+}
+
+.share-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+
+.share-fb {
+    color: #1877f2;
+    border-color: #1877f2;
+}
+
+.share-fb:hover {
+    background: #1877f2;
+    color: #fff;
+}
+
+.share-copy {
+    color: #0066cc;
+    border-color: #0066cc;
+}
+
+.share-copy:hover {
+    background: #0066cc;
+    color: #fff;
+}
+
+.share-ig {
+    color: #e1306c;
+    border-color: #e1306c;
+}
+
+.share-ig:hover {
+    background: #e1306c;
+    color: #fff;
+}
+
+/* ===== Scalable Upload Styles ===== */
+.upload-ui {
+    max-width: 700px;
+    margin: 0 auto;
+    font-family: inherit;
+}
+
+.upload-drop-zone {
+    border: 2px dashed #0066cc;
+    border-radius: 12px;
+    padding: 2.5rem 1rem;
+    text-align: center;
+    background: #fafbfd;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    position: relative;
+}
+
+.upload-drop-zone.drag-over {
+    border-color: #ff9900;
+    background: #fff8ec;
+}
+
+.upload-drop-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.upload-icon {
+    font-size: 2.5rem;
+    color: #0066cc;
+}
+
+.upload-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #222;
+}
+
+.upload-subtitle {
+    font-size: 0.95rem;
+    color: #666;
+}
+
+.upload-browse {
+    background: #0066cc;
+    color: #fff;
+    border: none;
+    padding: 0.4rem 1rem;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.upload-browse:hover {
+    background: #005bb5;
+}
+
+.upload-hint {
+    font-size: 0.85rem;
+    color: #888;
+    margin-top: 0.25rem;
+}
+
+.upload-file-list {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.upload-file-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    animation: slideIn 0.3s ease;
+}
+
+.upload-file-preview {
+    position: relative;
+    width: 70px;
+    height: 70px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #f1f5f9;
+}
+
+.upload-file-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.upload-file-progress-bg {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,102,204,0.12);
+}
+
+.upload-file-progress-bar {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    background: #0066cc;
+    width: 0%;
+    transition: width 0.2s ease;
+    z-index: 2;
+}
+
+.upload-file-status {
+    position: absolute;
+    bottom: 4px; left: 4px; right: 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #0066cc;
+    background: rgba(255,255,255,0.8);
+    border-radius: 3px;
+    padding: 1px 4px;
+    text-align: center;
+    z-index: 3;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.upload-file-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.upload-file-name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #222;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.upload-file-size {
+    font-size: 0.75rem;
+    color: #666;
+    margin-top: 2px;
+}
+
+.upload-file-actions {
+    flex-shrink: 0;
+}
+
+.upload-btn {
+    background: transparent;
+    border: none;
+    color: #dc3545;
+    cursor: pointer;
+    font-size: 1.1rem;
+    padding: 0.25rem;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.upload-btn:hover {
+    background: #f8d7da;
+}
+
+.admin-upload-section {
+    padding: 3rem 1rem;
+    background: #f0f4f8;
+    text-align: center;
+}
+
+.admin-upload-section h2 {
+    font-size: 2rem;
+    color: #222;
+    margin-bottom: 1.5rem;
+}
+
+.admin-upload-container {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.admin-upload-form {
+    background: #fff;
+    padding: 2rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.admin-select {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    margin-bottom: 1.5rem;
+    background: #fff;
+}
+
+.admin-drop-zone {
+    margin-bottom: 1rem;
+}
+
+.admin-upload-status {
+    margin-top: 1rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    min-height: 1.2rem;
+}
+
+/* Profile avatar upload (account page) */
+.profile-card {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+.profile-avatar-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+}
+
+.profile-avatar {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #0066cc;
+    background: #f1f5f9;
+}
+
+.avatar-upload {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.avatar-upload-btn {
+    background: #0066cc;
+    color: #fff;
+    border: none;
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.avatar-upload-btn:hover {
+    background: #005bb5;
+}
+
+.avatar-status {
+    font-size: 0.85rem;
+    font-weight: 600;
+    min-height: 1.1rem;
+}
+
+.profile-details {
+    flex: 1;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.profile-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.profile-field label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #666;
+}
+
+.profile-field span {
+    font-size: 1rem;
+    color: #333;
 }
 
 

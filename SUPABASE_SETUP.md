@@ -111,13 +111,120 @@ Or better, use the config.js approach above.
 2. Test all auth flows on production
 3. Set up custom domain if needed
 
-## 10. Optional: Supabase Storage for Course Images
+## 10. Optional: Supabase Storage for Course Images & Avatars
 
-1. Go to **Storage** in Supabase dashboard
-2. Create a new bucket called `course-images`
-3. Set bucket to public
-4. Add policy: "Public read access for course images"
-5. Update course records with `thumbnail_url` pointing to storage URLs
+Supabase Storage is used for scalable file uploads (avatars, course thumbnails, documents). Set it up as follows:
+
+### 10.1 Create Storage Buckets
+
+1. Go to **Storage** in your Supabase dashboard
+2. Create the following buckets (all **public**):
+   - `avatars` — user profile pictures
+   - `course-thumbnails` — course cover images
+   - `documents` — general documents (optional, private)
+   - `general` — general uploads (optional)
+
+### 10.2 Configure Storage Policies
+
+In the SQL Editor, run these policies to allow authenticated uploads and public reads:
+
+```sql
+-- Enable RLS on storage.objects
+-- (Supabase manages this automatically for buckets; policies below control access)
+
+-- Public read for avatars bucket
+create policy "Public read for avatars" on storage.objects
+  for select using (bucket_id = 'avatars');
+
+-- Public read for course-thumbnails bucket
+create policy "Public read for course thumbnails" on storage.objects
+  for select using (bucket_id = 'course-thumbnails');
+
+-- Authenticated users can upload to avatars (own folder)
+create policy "Users can upload avatars" on storage.objects
+  for insert with check (bucket_id = 'avatars' and auth.uid()::text = (storage.foldername(name))[1]);
+
+-- Authenticated users can upload course thumbnails
+create policy "Users can upload course thumbnails" on storage.objects
+  for insert with check (bucket_id = 'course-thumbnails');
+
+-- Users can delete their own uploads
+create policy "Users can delete own uploads" on storage.objects
+  for delete using (auth.uid()::text = (storage.foldername(name))[1]);
+```
+
+### 10.3 Configure CORS for Storage
+
+In **Storage** → **Settings**, add your domain to allowed origins:
+- `http://localhost:3000` (local)
+- `https://your-domain.com` (production)
+
+### 10.4 Update Database
+
+Run the updated `supabase-migration.sql` which now includes the `public.uploads` table for tracking every file upload (audit, cleanup, per-user quotas).
+
+### 10.5 Update Credentials
+
+Ensure `config.js` / `.env` has your Supabase URL and anon key. The upload service uses the anon client directly from the browser (RLS protects access).
+
+## File Structure After Setup
+
+```
+unvrit/
+├── index.html          # Main marketing page + admin upload section
+├── account.html        # Auth pages + avatar upload
+├── script.js           # Main page logic + upload service + admin course upload
+├── account.js          # Auth logic + upload service + avatar upload
+├── js/
+│   ├── upload-config.js   # Centralized upload config (buckets, limits, compression)
+│   ├── upload-service.js  # Chunked, compressed, retry, queue, progress upload engine
+│   └── upload-ui.js       # Drag-drop UI, progress bars, previews
+├── styles.css          # Main styles (+ upload styles)
+├── account.css         # Auth page styles (+ upload/avatar styles)
+├── supabase-migration.sql  # Database schema incl. uploads table
+├── .env.example        # Environment template
+├── .env                # Your local credentials (gitignored)
+├── config.js           # Local config (gitignored)
+└── image/              # Static images
+```
+
+## Testing Checklist
+
+- [ ] Newsletter form submits to `subscribers` table
+- [ ] Contact form submits to `leads` table
+- [ ] Courses load from Supabase on index.html
+- [ ] Sign up creates user in Supabase Auth + profile
+- [ ] Email verification works
+- [ ] Login works with email/password
+- [ ] Google OAuth works
+- [ ] GitHub OAuth works
+- [ ] Password reset sends email
+- [ ] Logout works
+- [ ] User profile shows in header when logged in
+- [ ] **Avatar upload works** (compressed, progress bar, DB record)
+- [ ] **Course thumbnail upload works** (admin section)
+- [ ] **Uploads tracked** in `public.uploads` table
+- [ ] **Large files chunked** (>5 MB)
+- [ ] **Retry on failure** works
+- [ ] **Offline queue** stores failed uploads
+
+## Troubleshooting
+
+**Avatar not uploading?**
+- Verify `avatars` bucket exists and is public
+- Check RLS policy allows insert for authenticated users
+- Confirm CORS includes your domain
+
+**Course thumbnail not saving?**
+- Verify `course-thumbnails` bucket exists
+- Check the admin select is populated (user must be authenticated)
+- Check browser console for errors
+
+**Uploads table empty?**
+- Ensure `supabase-migration.sql` was run with the new `public.uploads` table
+- Check RLS policies on `uploads` table allow insert for authenticated users
+
+**OAuth not working?** See section 10 above for redirect URL requirements.
 
 ## File Structure After Setup
 

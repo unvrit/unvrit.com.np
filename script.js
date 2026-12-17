@@ -6,6 +6,30 @@ const SUPABASE_ANON_KEY = (window.ENV && window.ENV.SUPABASE_ANON_KEY) || 'YOUR_
 // Initialize Supabase client
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// Initialize Upload Service (optional: must not break course loading)
+let uploadService = null;
+try {
+    if (window.createUploadService) {
+        uploadService = window.createUploadService(supabase);
+    }
+} catch (e) {
+    console.warn('Upload service unavailable:', e);
+}
+
+// Warn clearly if Supabase credentials are still placeholders (nothing will load)
+(function checkSupabaseConfig() {
+    const url = SUPABASE_URL || '';
+    const key = SUPABASE_ANON_KEY || '';
+    const placeholder = /YOUR_SUPABASE_URL|YOUR_SUPABASE_ANON_KEY|your-project-ref|your-anon-key/i;
+    if (placeholder.test(url) || placeholder.test(key) || !url.includes('.supabase.co')) {
+        const banner = document.createElement('div');
+        banner.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#b00020;color:#fff;padding:0.75rem 1rem;text-align:center;font-weight:600;z-index:99999;font-size:0.9rem;';
+        banner.textContent = 'Supabase not configured: create config.js from config.example.js with your project URL + publishable key. Courses cannot load until then.';
+        document.body.appendChild(banner);
+        console.error('[UNVR] Supabase config missing/placeholder. See config.example.js');
+    }
+})();
+
 // Escape HTML to prevent XSS when rendering user/course data
 function escapeHtml(unsafe) {
     if (unsafe == null) return '';
@@ -16,6 +40,20 @@ function escapeHtml(unsafe) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 }
+
+// Admin course thumbnail upload state
+let adminUploadUI = null;
+let adminCourses = [];
+let allCourses = []; // full dataset for client-side search/filter
+let currentFilters = { query: '', level: '', duration: '' };
+
+// Social media links — set your real profiles here (or edit the hrefs in index.html)
+const SOCIAL_LINKS = {
+  facebook: 'https://www.facebook.com/unvrtech',
+  instagram: 'https://www.instagram.com/unvrtech',
+  twitter: 'https://twitter.com/unvrtech',
+  linkedin: 'https://www.linkedin.com/company/unvrtech',
+};
 
 // Retry helper with exponential backoff for Supabase calls
 async function retry(fn, { retries = 3, delay = 500, factor = 2 } = {}) {
@@ -90,6 +128,13 @@ document.addEventListener("DOMContentLoaded", () => {
     // Initialize forms
     initContactForm();
     initNewsletterForm();
+
+    // Initialize admin course thumbnail upload
+    initAdminUpload();
+
+    // Apply social links + initialize course search & filters
+    applySocialLinks();
+    initCourseSearch();
 });
 
 // Interactive Background Effect for About Us Section (debounced)
@@ -134,20 +179,59 @@ async function loadCourses() {
 
         if (error) throw error;
 
-        if (!courses || courses.length === 0) {
-            courseContainer.innerHTML = '<p class="no-courses">No courses available at the moment.</p>';
-            return;
-        }
+        // Store for admin course select and client-side search
+        adminCourses = courses || [];
+        allCourses = courses || [];
 
-        courseContainer.innerHTML = '';
-        courses.forEach((course) => {
-            const courseCard = createCourseCard(course);
-            courseContainer.appendChild(courseCard);
-        });
+        renderCourses();
     } catch (error) {
         console.error('Error loading courses:', error);
-        courseContainer.innerHTML = '<p class="error">Failed to load courses. Please try again later.</p>';
+        const msg = (error && (error.message || error.error_description || error.hint)) || 'Unknown error';
+        courseContainer.innerHTML = '<p class="error">Could not load courses. ' + escapeHtml(msg) + '</p>';
     }
+}
+
+// Apply search + level/duration filters and render matching course cards
+function renderCourses() {
+    const courseContainer = document.getElementById('course-container');
+    if (!courseContainer) return;
+
+    const query = currentFilters.query.trim().toLowerCase();
+    const level = currentFilters.level;
+    const duration = currentFilters.duration;
+
+    const matches = allCourses.filter((course) => {
+        if (query) {
+            const haystack = [
+                course.title,
+                course.description,
+                Array.isArray(course.curriculum) ? course.curriculum.join(' ') : '',
+            ]
+                .join(' ')
+                .toLowerCase();
+            if (!haystack.includes(query)) return false;
+        }
+        if (level && course.level && course.level !== level) return false;
+        if (duration) {
+            const months = Number(course.duration_months) || 0;
+            if (duration === '0-3' && !(months > 0 && months <= 3)) return false;
+            if (duration === '3-6' && !(months > 3 && months <= 6)) return false;
+            if (duration === '6+' && !(months > 6)) return false;
+        }
+        return true;
+    });
+
+    const countEl = document.getElementById('course-count');
+    if (countEl) {
+        countEl.textContent = `${matches.length} course${matches.length === 1 ? '' : 's'} found`;
+    }
+
+    courseContainer.innerHTML = '';
+    if (matches.length === 0) {
+        courseContainer.innerHTML = '<p class="no-courses">No courses match your search. Try a different keyword.</p>';
+        return;
+    }
+    matches.forEach((course) => courseContainer.appendChild(createCourseCard(course)));
 }
 
 // Create course card element (XSS-safe)
@@ -157,11 +241,31 @@ function createCourseCard(course) {
 
     const front = document.createElement("div");
     front.classList.add("course-front");
-    front.innerHTML = `<h3>${escapeHtml(course.title)}</h3><p>Duration: ${escapeHtml(course.duration_months)} Months</p>`;
+    const durationText = course.duration_text || (course.duration_months ? `${course.duration_months} Months` : '');
+    front.innerHTML = `<h3>${escapeHtml(course.title)}</h3><p>Duration: ${escapeHtml(durationText)}</p>`;
 
     const back = document.createElement("div");
     back.classList.add("course-back");
     back.innerHTML = `<h3>${escapeHtml(course.title)}</h3><p>${escapeHtml(course.description)}</p>`;
+
+    // Category / mode badges
+    if (course.category || course.mode) {
+        const meta = document.createElement("div");
+        meta.classList.add("course-meta");
+        if (course.category) {
+            const cat = document.createElement("span");
+            cat.className = "meta-badge";
+            cat.textContent = "📚 " + escapeHtml(course.category);
+            meta.appendChild(cat);
+        }
+        if (course.mode) {
+            const mode = document.createElement("span");
+            mode.className = "meta-badge";
+            mode.textContent = "🎓 " + escapeHtml(course.mode);
+            meta.appendChild(mode);
+        }
+        back.insertBefore(meta, back.querySelector('p')?.nextSibling || null);
+    }
 
     const ul = document.createElement("ul");
     if (course.curriculum && Array.isArray(course.curriculum)) {
@@ -172,6 +276,60 @@ function createCourseCard(course) {
         });
     }
     back.appendChild(ul);
+
+    // Share actions (Facebook share + copy link; Instagram has no reliable web share, so copy-link covers it)
+    const shareBar = document.createElement("div");
+    shareBar.classList.add("course-share-bar");
+    const pageUrl = window.location.href.split('#')[0];
+    const shareUrl = pageUrl + '#courses';
+    const fbUrl = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(shareUrl);
+    const fbBtn = document.createElement("a");
+    fbBtn.href = fbUrl;
+    fbBtn.target = '_blank';
+    fbBtn.rel = 'noopener noreferrer';
+    fbBtn.className = 'share-btn share-fb';
+    fbBtn.innerHTML = '<i class="fab fa-facebook-f"></i> Facebook';
+    const copyBtn = document.createElement("button");
+    copyBtn.type = 'button';
+    copyBtn.className = 'share-btn share-copy';
+    copyBtn.innerHTML = '<i class="fas fa-link"></i> Copy Link';
+    copyBtn.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(shareUrl);
+            showMessage('Course link copied to clipboard!', 'success');
+        } catch (e) {
+            // Fallback for non-secure contexts
+            const ta = document.createElement('textarea');
+            ta.value = shareUrl;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showMessage('Course link copied to clipboard!', 'success');
+        }
+    });
+    shareBar.appendChild(fbBtn);
+    const igBtn = document.createElement("button");
+    igBtn.type = 'button';
+    igBtn.className = 'share-btn share-ig';
+    igBtn.innerHTML = '<i class="fab fa-instagram"></i> Instagram';
+    igBtn.addEventListener('click', async () => {
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: course.title, text: course.description || '', url: shareUrl });
+                return;
+            } catch (e) { /* user cancelled */ }
+        }
+        try {
+            await navigator.clipboard.writeText(shareUrl);
+            showMessage('Link copied — post it to Instagram!', 'success');
+        } catch (e) {
+            showMessage('Copy the link and share it on Instagram.', 'info');
+        }
+    });
+    shareBar.appendChild(igBtn);
+    shareBar.appendChild(copyBtn);
+    back.appendChild(shareBar);
 
     courseCard.appendChild(front);
     courseCard.appendChild(back);
@@ -344,8 +502,142 @@ function initNewsletterForm() {
 }
 
 function validateEmail(email) {
-    const re = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    const re = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[A-Za-z]{2,}$/;
     return re.test(String(email).toLowerCase());
+}
+
+// Initialize admin course thumbnail upload UI
+function initAdminUpload() {
+    const dropZone = document.getElementById('admin-drop-zone');
+    const courseSelect = document.getElementById('admin-course-select');
+    const statusEl = document.getElementById('admin-upload-status');
+
+    if (!dropZone || !courseSelect || !statusEl) return;
+
+    if (!uploadService) {
+        statusEl.textContent = 'Upload service unavailable (check config.js).';
+        statusEl.style.color = '#dc3545';
+        return;
+    }
+
+    // Populate course select
+    courseSelect.innerHTML = '<option value="">-- Choose a course --</option>';
+    adminCourses.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.title;
+        courseSelect.appendChild(opt);
+    });
+
+    // Init UploadUI on drop zone
+    adminUploadUI = new UploadUI({
+        container: dropZone,
+        uploadService,
+        accept: 'image/*',
+        multiple: false,
+        onComplete: async (entry, result) => {
+            const courseId = courseSelect.value;
+            if (!courseId) {
+                statusEl.textContent = 'Please select a course first.';
+                statusEl.style.color = '#dc3545';
+                return;
+            }
+            statusEl.textContent = 'Saving thumbnail to course...';
+            statusEl.style.color = '#0066cc';
+            try {
+                const { error } = await supabase
+                    .from('courses')
+                    .update({ thumbnail_url: result.publicUrl })
+                    .eq('id', courseId);
+                if (error) throw error;
+                statusEl.textContent = 'Thumbnail uploaded & saved!';
+                statusEl.style.color = '#28a745';
+                // Refresh courses to show new thumbnail
+                loadCourses();
+            } catch (error) {
+                console.error('Course thumbnail save error:', error);
+                statusEl.textContent = 'Failed to save: ' + error.message;
+                statusEl.style.color = '#dc3545';
+            }
+        },
+        onError: (entry, error) => {
+            statusEl.textContent = 'Upload failed: ' + error.message;
+            statusEl.style.color = '#dc3545';
+        },
+    });
+}
+
+// Apply social links from SOCIAL_LINKS config to footer icons
+function applySocialLinks() {
+    document.querySelectorAll('[data-social]').forEach((a) => {
+        const key = a.dataset.social;
+        if (SOCIAL_LINKS[key]) {
+            a.href = SOCIAL_LINKS[key];
+        }
+    });
+}
+
+// Initialize course search & filter controls
+function initCourseSearch() {
+    const searchInput = document.getElementById('course-search');
+    const levelFilter = document.getElementById('course-level-filter');
+    const durationFilter = document.getElementById('course-duration-filter');
+    const clearBtn = document.getElementById('course-search-clear');
+    if (!searchInput && !levelFilter && !durationFilter) return;
+
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            currentFilters.query = searchInput.value;
+            renderCourses();
+        });
+    }
+    if (levelFilter) {
+        levelFilter.addEventListener('change', () => {
+            currentFilters.level = levelFilter.value;
+            renderCourses();
+        });
+    }
+    if (durationFilter) {
+        durationFilter.addEventListener('change', () => {
+            currentFilters.duration = durationFilter.value;
+            renderCourses();
+        });
+    }
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            currentFilters = { query: '', level: '', duration: '' };
+            if (searchInput) searchInput.value = '';
+            if (levelFilter) levelFilter.value = '';
+            if (durationFilter) durationFilter.value = '';
+            renderCourses();
+        });
+    }
+
+    // Refresh: pull the latest courses from Supabase (so backend updates appear)
+    const refreshBtn = document.getElementById('course-refresh');
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', async () => {
+            refreshBtn.disabled = true;
+            const original = refreshBtn.innerHTML;
+            refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+            await loadCourses();
+            refreshBtn.disabled = false;
+            refreshBtn.innerHTML = original;
+        });
+    }
+
+    // Auto-refresh when the tab regains focus or every 10 minutes, so frontend
+    // stays up to date with any courses added/changed in Supabase.
+    let refreshTimer = null;
+    function scheduleRefresh() {
+        if (refreshTimer) clearInterval(refreshTimer);
+        refreshTimer = setInterval(() => loadCourses(), 10 * 60 * 1000); // 10 min
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') loadCourses();
+    });
+    window.addEventListener('focus', () => loadCourses());
+    scheduleRefresh();
 }
 
 // Show message to user (replaces alert)
