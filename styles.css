@@ -697,6 +697,52 @@ nav ul li a:hover {
     margin: 0;
 }
 
+/* Toast Messages */
+.toast-message {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 1rem 1.5rem;
+    border-radius: 8px;
+    color: white;
+    font-weight: 500;
+    z-index: 10000;
+    animation: slideIn 0.3s ease;
+    max-width: 350px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.toast-message.toast-success {
+    background: #28a745;
+}
+
+.toast-message.toast-error {
+    background: #dc3545;
+}
+
+.toast-message.toast-info {
+    background: #0066cc;
+}
+
+@keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes slideOut {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(100%); opacity: 0; }
+}
+
+/* Loading and Error States */
+.loading, .no-courses, .error {
+    text-align: center;
+    padding: 2rem;
+    color: #666;
+}
+
+.error { color: #dc3545; }
+
 /* Responsive Design */
 @media (max-width: 768px) {
     .footer-container {
