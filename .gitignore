@@ -1,11 +1,16 @@
-# Environment files (secrets) - keep these local/never commit
+# Environment files
 .env
 .env.local
 .env.*.local
 
-# NOTE: config.js is NOT ignored because it only holds the public Supabase URL and
-# publishable key (safe to expose in the browser). NEVER put the secret/service-role
-# key in config.js or commit it. Use .env (above) for any real secrets.
+# Config files with credentials
+config.js
+
+# Next.js
+.next/
+out/
+build/
+dist/
 
 # IDE/Editor files
 .vscode/
@@ -22,9 +27,5 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-# Node modules (if you add a build step later)
+# Node modules
 node_modules/
-
-# Build output (if you add a build step later)
-dist/
-build/

@@ -1,4 +1,3 @@
-/* General Reset */
 * {
     margin: 0;
     padding: 0;
@@ -16,7 +15,6 @@ body {
     padding-top: 80px;
 }
 
-/* Header Styling */
 header {
     position: fixed;
     top: 0;
@@ -87,9 +85,8 @@ nav ul li a:hover {
     cursor: pointer;
 }
 
-/* Hero Section Styling */
 .hero {
-    background: url('image/freeimg.avif') no-repeat center center/cover;
+    background: url('/image/freeimg.avif') no-repeat center center/cover;
     color: #0066cc;
     text-align: center;
     padding: 3rem 1rem;
@@ -110,7 +107,7 @@ nav ul li a:hover {
     margin-top: 1.5rem;
     display: flex;
     gap: 1rem;
-   justify-content: center; 
+    justify-content: center;
 }
 
 .cta-btn {
@@ -128,42 +125,23 @@ nav ul li a:hover {
     background-color: #cc7a00;
 }
 
-/* Responsive Styles */
 @media (max-width: 768px) {
     header {
         flex-direction: column;
     }
-
     nav ul {
         display: none;
         flex-direction: column;
         gap: 1rem;
     }
-
     nav ul.open {
         display: flex;
     }
-
     .menu-toggle {
         display: block;
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-/* this is about section decoration for html */
-
-/* About Us Section */
 .about {
     display: flex;
     flex-direction: column;
@@ -172,12 +150,11 @@ nav ul li a:hover {
     background-color: #f9f9f9;
 }
 
-/* Large Background Image */
 .about-image {
     width: 100%;
     height: 400px;
     position: relative;
-    background: url('image/about1.avif') no-repeat center center/cover;
+    background: url('/image/about1.avif') no-repeat center center/cover;
 }
 .about-overlay {
     position: absolute;
@@ -202,7 +179,6 @@ nav ul li a:hover {
     max-width: 80%;
 }
 
-/* About Content Section */
 .about-content {
     max-width: 800px;
     margin-top: 2rem;
@@ -220,7 +196,6 @@ nav ul li a:hover {
     margin-bottom: 1.5rem;
 }
 
-/* Responsive Styling */
 @media (max-width: 768px) {
     .about-image {
         height: 250px;
@@ -239,15 +214,6 @@ nav ul li a:hover {
     }
 }
 
-
-
-
-
-
-
-
-/* course section working from here */
-/* Job-Ready Courses Section */
 .courses {
     text-align: center;
     padding: 2rem;
@@ -318,7 +284,6 @@ nav ul li a:hover {
     color: #666;
 }
 
-/* Responsive Styling */
 @media (max-width: 768px) {
     .course-card {
         width: 200px;
@@ -332,14 +297,6 @@ nav ul li a:hover {
     }
 }
 
-
-
-
-
-
-
-/* this is why choose us section */
-/* Why Choose Us Section */
 .why-choose-us {
     background-color: #f0f4f8;
     padding: 3rem 1rem;
@@ -392,17 +349,12 @@ nav ul li a:hover {
     line-height: 1.6;
 }
 
-/* Responsive Styling */
 @media (max-width: 768px) {
     .why-choose-us h2 {
         font-size: 2rem;
     }
 }
 
-
-
-/* this is for why choose animatio pages -------------------------- */
-/* Fade-in animations for Why Choose Us cards */
 .fade-in {
     opacity: 0;
     transform: translateY(20px);
@@ -414,16 +366,6 @@ nav ul li a:hover {
     transform: translateY(0);
 }
 
-
-
-
-
-
-
-
-
-/* testimonial section for our great website. */
-/* Testimonials Section */
 #testimonials {
     padding: 50px 0;
     background-color: #f9f9f9;
@@ -466,28 +408,15 @@ nav ul li a:hover {
     color: #444;
 }
 
-/* Responsive Styling */
 @media (max-width: 600px) {
     #testimonials h2 {
         font-size: 1.5rem;
     }
-
     .testimonial-text {
         font-size: 1rem;
     }
 }
 
-
-
-
-
-
-
-
-
-
-/* contact us pages all css  features */ 
-/* Contact Us Section */
 .contact-section {
     padding: 50px 0;
     background-color: #f1f1f1;
@@ -516,7 +445,8 @@ nav ul li a:hover {
     gap: 20px;
 }
 
-.contact-details, .contact-form {
+.contact-details,
+.contact-form {
     flex: 1;
     min-width: 280px;
     padding: 20px;
@@ -525,7 +455,6 @@ nav ul li a:hover {
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
-/* Contact Details */
 .contact-details h3 {
     color: #333;
     font-size: 1.2rem;
@@ -549,7 +478,6 @@ nav ul li a:hover {
     color: #0073e6;
 }
 
-/* Contact Form */
 .contact-form label {
     font-size: 0.9rem;
     color: #333;
@@ -580,7 +508,6 @@ nav ul li a:hover {
     background-color: #005bb5;
 }
 
-/* Responsive Styling */
 @media (max-width: 600px) {
     .contact-container {
         flex-direction: column;
@@ -588,17 +515,6 @@ nav ul li a:hover {
     }
 }
 
-
-
-
-
-
-
-
-
-
-/* it is responsive footer pages */
-/* Footer Styles */
 .footer {
     background-color: #222;
     color: #fff;
@@ -698,7 +614,6 @@ nav ul li a:hover {
     margin: 0;
 }
 
-/* Toast Messages */
 .toast-message {
     position: fixed;
     bottom: 20px;
@@ -735,48 +650,44 @@ nav ul li a:hover {
     to { transform: translateX(100%); opacity: 0; }
 }
 
-/* Loading and Error States */
-.loading, .no-courses, .error {
+.loading,
+.no-courses,
+.error {
     text-align: center;
     padding: 2rem;
     color: #666;
 }
 
-.error { color: #dc3545; }
+.error {
+    color: #dc3545;
+}
 
-/* Responsive Design */
 @media (max-width: 768px) {
     .footer-container {
         flex-direction: column;
         align-items: center;
     }
-
     .footer-section {
         width: 100%;
         text-align: center;
         margin-bottom: 2rem;
     }
-
     .newsletter-form {
         flex-direction: column;
         width: 100%;
         align-items: center;
     }
-
     .newsletter-form input {
         width: 70%;
     }
-
     .newsletter-form button {
         width: 70%;
     }
-
     .social-links {
         justify-content: center;
     }
 }
 
-/* Course category / mode badges */
 .course-meta {
     display: flex;
     flex-wrap: wrap;
@@ -795,7 +706,6 @@ nav ul li a:hover {
     white-space: nowrap;
 }
 
-/* ===== Course Search & Filter ===== */
 .course-search-bar {
     display: flex;
     flex-wrap: wrap;
@@ -873,7 +783,6 @@ nav ul li a:hover {
     margin-bottom: 1.5rem;
 }
 
-/* Course share bar */
 .course-share-bar {
     display: flex;
     gap: 0.5rem;
@@ -933,7 +842,6 @@ nav ul li a:hover {
     color: #fff;
 }
 
-/* ===== Scalable Upload Styles ===== */
 .upload-ui {
     max-width: 700px;
     margin: 0 auto;
@@ -1044,7 +952,9 @@ nav ul li a:hover {
 
 .upload-file-progress-bar {
     position: absolute;
-    top: 0; left: 0; bottom: 0;
+    top: 0;
+    left: 0;
+    bottom: 0;
     background: #0066cc;
     width: 0%;
     transition: width 0.2s ease;
@@ -1053,7 +963,9 @@ nav ul li a:hover {
 
 .upload-file-status {
     position: absolute;
-    bottom: 4px; left: 4px; right: 4px;
+    bottom: 4px;
+    left: 4px;
+    right: 4px;
     font-size: 0.65rem;
     font-weight: 700;
     color: #0066cc;
@@ -1152,7 +1064,6 @@ nav ul li a:hover {
     min-height: 1.2rem;
 }
 
-/* Profile avatar upload (account page) */
 .profile-card {
     display: flex;
     gap: 2rem;
@@ -1233,7 +1144,3 @@ nav ul li a:hover {
     font-size: 1rem;
     color: #333;
 }
-
-
-
-
