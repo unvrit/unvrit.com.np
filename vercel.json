@@ -80,8 +80,8 @@
     }
   ],
   "redirects": [
-    { "source": "/apply", "destination": "/account.html", "statusCode": 301 },
-    { "source": "/apply/", "destination": "/account.html", "statusCode": 301 }
+    { "source": "/apply", "destination": "/account", "statusCode": 301 },
+    { "source": "/apply/", "destination": "/account", "statusCode": 301 }
   ],
   "cleanUrls": true,
   "trailingSlash": false
