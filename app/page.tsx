@@ -13,12 +13,25 @@ const NAV_LINKS = [
   { href: '#contact', label: 'Contact Us' },
 ];
 
+// Social media URLs - updated with official UNVR Tech links
+const SOCIAL_LINKS = {
+  facebook: 'https://www.facebook.com/unvrtech/',
+  twitter: 'https://twitter.com/unvrtech',
+  linkedin: 'https://np.linkedin.com/in/unvrtechnologies-592141338',
+  instagram: 'https://www.instagram.com/reel/DEwy1MsK95p/',
+  whatsapp: 'https://wa.me/9779856075934',
+  email: 'mailto:unvrit@gmail.com',
+  webmasterEmail: 'mailto:webmaster@unvrit.com',
+  phone: '+977 985-6075934',
+};
+
 export default function Home() {
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedLevel, setSelectedLevel] = useState('all');
   const [menuOpen, setMenuOpen] = useState(false);
   const [showTestimonial, setShowTestimonial] = useState(0);
 
@@ -60,10 +73,16 @@ export default function Home() {
     return () => clearInterval(interval);
   }, []);
 
+  // Extract unique categories and levels from courses
+  const categories = ['all', ...Array.from(new Set(courses.map(c => c.category).filter(Boolean)))];
+  const levels = ['all', ...Array.from(new Set(courses.map(c => c.level).filter(Boolean)))];
+
   const filteredCourses = courses.filter((c) => {
-    const matchesSearch = c.title.toLowerCase().includes(search.toLowerCase());
-    const matchesFilter = filter === 'all' || c.title.toLowerCase().includes(filter);
-    return matchesSearch && matchesFilter;
+    const matchesSearch = c.title.toLowerCase().includes(search.toLowerCase()) ||
+                         c.description.toLowerCase().includes(search.toLowerCase());
+    const matchesCategory = selectedCategory === 'all' || c.category === selectedCategory;
+    const matchesLevel = selectedLevel === 'all' || c.level === selectedLevel;
+    return matchesSearch && matchesCategory && matchesLevel;
   });
 
   const scrollTo = (id: string) => {
@@ -95,6 +114,7 @@ export default function Home() {
             className="menu-toggle"
             id="menu-toggle"
             onClick={() => setMenuOpen((prev) => !prev)}
+            aria-label="Toggle menu"
           >
             &#9776;
           </button>
@@ -149,18 +169,24 @@ export default function Home() {
             <input
               id="course-search"
               type="text"
-              placeholder="Search courses..."
+              placeholder="Search courses by title or description..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select className="course-filter-select" value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="all">All Courses</option>
-            <option value="full stack">Full Stack</option>
-            <option value="ui/ux">UI/UX</option>
-            <option value="digital marketing">Digital Marketing</option>
+          <select className="course-filter-select" value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)}>
+            <option value="all">All Categories</option>
+            {categories.filter(c => c !== 'all').map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
           </select>
-          <button className="course-clear-btn" onClick={() => { setSearch(''); setFilter('all'); }}>
+          <select className="course-filter-select" value={selectedLevel} onChange={(e) => setSelectedLevel(e.target.value)}>
+            <option value="all">All Levels</option>
+            {levels.filter(l => l !== 'all').map((lvl) => (
+              <option key={lvl} value={lvl}>{lvl.charAt(0).toUpperCase() + lvl.slice(1)}</option>
+            ))}
+          </select>
+          <button className="course-clear-btn" onClick={() => { setSearch(''); setSelectedCategory('all'); setSelectedLevel('all'); }}>
             Clear
           </button>
         </div>
@@ -171,13 +197,21 @@ export default function Home() {
           ) : error ? (
             <p className="error">{error}</p>
           ) : filteredCourses.length === 0 ? (
-            <p className="no-courses">No courses available at the moment.</p>
+            <p className="no-courses">No courses match your filters.</p>
           ) : (
             filteredCourses.map((course) => (
               <div key={course.id} className="course-card">
+                {course.thumbnail_url && (
+                  <img src={course.thumbnail_url} alt={course.title} className="course-thumbnail" loading="lazy" />
+                )}
                 <div className="course-front">
                   <h3>{course.title}</h3>
-                  <p>Duration: {course.duration_months} Months</p>
+                  <p>{course.duration_text || `Duration: ${course.duration_months} Months`}</p>
+                  <div className="course-meta">
+                    {course.category && <span className="meta-badge">{course.category}</span>}
+                    {course.mode && <span className="meta-badge">{course.mode}</span>}
+                    {course.level && <span className="meta-badge level">{course.level.charAt(0).toUpperCase() + course.level.slice(1)}</span>}
+                  </div>
                 </div>
                 <div className="course-back">
                   <h3>{course.title}</h3>
@@ -189,6 +223,17 @@ export default function Home() {
                         ))
                       : null}
                   </ul>
+                  <div className="course-share-bar">
+                    <button className="share-btn share-copy" onClick={() => copyCourseLink(course.slug)}>
+                      <i className="fas fa-link" aria-hidden="true" /> Share
+                    </button>
+                    <a className="share-btn share-fb" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.origin + '/course/' + course.slug)}`} target="_blank" rel="noopener noreferrer">
+                      <i className="fab fa-facebook-f" aria-hidden="true" /> Facebook
+                    </a>
+                    <a className="share-btn share-ig" href={`https://twitter.com/intent/tweet?text=${encodeURIComponent('Check out ' + course.title + ' at UNVR TECH')}&url=${encodeURIComponent(window.location.origin + '/course/' + course.slug)}`} target="_blank" rel="noopener noreferrer">
+                      <i className="fab fa-twitter" aria-hidden="true" /> X
+                    </a>
+                  </div>
                 </div>
               </div>
             ))
@@ -232,15 +277,15 @@ export default function Home() {
         <div className="contact-container">
           <div className="contact-details">
             <h3>Contact Information</h3>
-            <p><strong>Email:</strong> contact@unvrtech.com</p>
-            <p><strong>Phone:</strong> +977-123-4567890</p>
-            <p><strong>Address:</strong> 123 UNVR Tech Street, Pokhara, Nepal</p>
+            <p><strong>Email:</strong> <a href={SOCIAL_LINKS.email}>unvrit@gmail.com</a></p>
+            <p><strong>Phone:</strong> <a href={`tel:${SOCIAL_LINKS.phone.replace(/\s/g, '')}`}>{SOCIAL_LINKS.phone}</a></p>
+            <p><strong>WhatsApp:</strong> <a href={SOCIAL_LINKS.whatsapp} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></p>
+            <p><strong>Address:</strong> Bagar-1 (PN Campus Gate) & Nadipur Rd / Bindabashini, Pokhara 33700, Gandaki Province, Nepal</p>
             <p>Follow us on:</p>
             <div className="social-icons">
-              <a href="#" aria-label="Facebook"><i className="fab fa-facebook-f" /></a>
-              <a href="#" aria-label="Twitter"><i className="fab fa-twitter" /></a>
-              <a href="#" aria-label="LinkedIn"><i className="fab fa-linkedin-in" /></a>
-              <a href="#" aria-label="Instagram"><i className="fab fa-instagram" /></a>
+              <a href={SOCIAL_LINKS.facebook} aria-label="Facebook" target="_blank" rel="noopener noreferrer"><i className="fab fa-facebook-f" /></a>
+              <a href={SOCIAL_LINKS.linkedin} aria-label="LinkedIn" target="_blank" rel="noopener noreferrer"><i className="fab fa-linkedin-in" /></a>
+              <a href={SOCIAL_LINKS.instagram} aria-label="Instagram" target="_blank" rel="noopener noreferrer"><i className="fab fa-instagram" /></a>
             </div>
           </div>
           <ContactForm />
@@ -260,18 +305,18 @@ export default function Home() {
           <div className="footer-section">
             <h4>Contact Us</h4>
             <ul>
-              <li><i className="fas fa-map-marker-alt" /> Pokhara, Nepal</li>
-              <li><i className="fas fa-phone-alt" /> +977 98560 75934</li>
-              <li><i className="fas fa-envelope" /> info@unvrtech.com</li>
+              <li><i className="fas fa-map-marker-alt" /> Bagar-1 (PN Campus Gate) & Nadipur Rd / Bindabashini, Pokhara 33700, Gandaki Province, Nepal</li>
+              <li><i className="fas fa-phone-alt" /> <a href={`tel:${SOCIAL_LINKS.phone.replace(/\s/g, '')}`}>{SOCIAL_LINKS.phone}</a></li>
+              <li><i className="fas fa-envelope" /> <a href={SOCIAL_LINKS.email}>unvrit@gmail.com</a></li>
+              <li><i className="fab fa-whatsapp" /> <a href={SOCIAL_LINKS.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
             </ul>
           </div>
           <div className="footer-section">
             <h4>Follow Us</h4>
             <div className="social-links">
-              <a href="#" className="social-icon" aria-label="Facebook"><i className="fab fa-facebook" /></a>
-              <a href="#" className="social-icon" aria-label="Twitter"><i className="fab fa-twitter" /></a>
-              <a href="#" className="social-icon" aria-label="LinkedIn"><i className="fab fa-linkedin" /></a>
-              <a href="#" className="social-icon" aria-label="Instagram"><i className="fab fa-instagram" /></a>
+              <a href={SOCIAL_LINKS.facebook} className="social-icon" aria-label="Facebook" target="_blank" rel="noopener noreferrer"><i className="fab fa-facebook" /></a>
+              <a href={SOCIAL_LINKS.linkedin} className="social-icon" aria-label="LinkedIn" target="_blank" rel="noopener noreferrer"><i className="fab fa-linkedin" /></a>
+              <a href={SOCIAL_LINKS.instagram} className="social-icon" aria-label="Instagram" target="_blank" rel="noopener noreferrer"><i className="fab fa-instagram" /></a>
             </div>
           </div>
           <div className="footer-section">
@@ -287,9 +332,27 @@ export default function Home() {
       <style jsx>{`
         .loading, .no-courses, .error { text-align: center; padding: 2rem; color: #666; }
         .error { color: #dc3545; }
+        .course-thumbnail {
+          width: 100%;
+          height: 150px;
+          object-fit: cover;
+          border-radius: 10px 10px 0 0;
+          margin-bottom: 0.5rem;
+        }
+        .meta-badge.level {
+          background: #fff3cd;
+          color: #856404;
+        }
       `}</style>
     </>
   );
+}
+
+function copyCourseLink(slug: string) {
+  const url = `${window.location.origin}/course/${slug}`;
+  navigator.clipboard.writeText(url).then(() => {
+    // Could show a toast here
+  });
 }
 
 function ContactForm() {
