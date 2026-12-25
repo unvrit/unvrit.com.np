@@ -1,0 +1,17 @@
+{
+  "name": "UNVR TECH - Future Technology Academy",
+  "short_name": "UNVR TECH",
+  "description": "Technology education center in Pokhara, Nepal. Learn web & mobile development, AI, Python, cybersecurity, data analytics, design, and digital marketing.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbfbfd",
+  "theme_color": "#00bf63",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
