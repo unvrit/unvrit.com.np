@@ -11,6 +11,7 @@ config.js
 out/
 build/
 dist/
+.vercel/
 
 # IDE/Editor files
 .vscode/
